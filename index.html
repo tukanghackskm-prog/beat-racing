@@ -1,0 +1,2100 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Beat Climb: Bonceng Pacar (Ultimate Edition)</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&display=swap" rel="stylesheet">
+    <style>
+        * {
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-user-select: none;
+            -webkit-touch-callout: none;
+        }
+        body, html {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            font-family: 'Fredoka', sans-serif;
+            background-color: #0f172a;
+        }
+        #gameCanvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+            touch-action: none;
+        }
+        .btn-3d {
+            transition: transform 0.08s ease, box-shadow 0.08s ease;
+        }
+        .btn-3d:active, .btn-3d.active {
+            transform: translateY(3px);
+            box-shadow: 0 2px 0 rgba(0,0,0,0.25) !important;
+        }
+        .pedal {
+            background: linear-gradient(180deg, #475569 0%, #1e293b 100%);
+            border: 3px solid #94a3b8;
+            box-shadow: 0 6px 0 #0f172a, 0 10px 20px rgba(0,0,0,0.35);
+            transition: transform 0.06s ease, box-shadow 0.06s ease, filter 0.06s ease;
+        }
+        .pedal:active, .pedal.pressed {
+            transform: translateY(5px) scale(0.96);
+            box-shadow: 0 1px 0 #0f172a, 0 4px 10px rgba(0,0,0,0.35);
+            filter: brightness(1.18);
+        }
+        .pedal-gas {
+            background: linear-gradient(180deg, #22c55e 0%, #15803d 100%);
+            border-color: #86efac;
+            box-shadow: 0 6px 0 #14532d, 0 10px 20px rgba(0,0,0,0.35);
+        }
+        .pedal-rem {
+            background: linear-gradient(180deg, #ef4444 0%, #b91c1c 100%);
+            border-color: #fca5a5;
+            box-shadow: 0 6px 0 #7f1d1d, 0 10px 20px rgba(0,0,0,0.35);
+        }
+        .floating-text {
+            animation: floatUp 1.15s ease-out forwards;
+        }
+        @keyframes floatUp {
+            0% { transform: translate(-50%, 0) scale(0.75); opacity: 0; }
+            20% { transform: translate(-50%, -22px) scale(1.15); opacity: 1; }
+            100% { transform: translate(-50%, -82px) scale(0.95); opacity: 0; }
+        }
+        /* Custom subtle scrollbar for modals */
+        .modal-scroll::-webkit-scrollbar { width: 6px; }
+        .modal-scroll::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 99px; }
+    </style>
+</head>
+<body class="relative w-screen h-screen overflow-hidden select-none">
+
+    <!-- Game Canvas -->
+    <canvas id="gameCanvas"></canvas>
+
+    <!-- HUD Overlay (Gameplay) -->
+    <div id="hud" class="hidden fixed inset-0 pointer-events-none z-10 flex flex-col justify-between p-3 sm:p-4">
+        <div class="flex items-start justify-between gap-2 w-full">
+            <!-- Left Stats -->
+            <div class="flex flex-col gap-2">
+                <!-- Fuel Gauge -->
+                <div class="flex items-center gap-2 bg-slate-900/70 backdrop-blur-sm px-3 py-1.5 rounded-2xl border-2 border-white/40 shadow-lg">
+                    <span class="text-lg leading-none">⛽</span>
+                    <div class="w-28 sm:w-40 h-4 bg-slate-800 rounded-full overflow-hidden border border-slate-600 relative">
+                        <div id="fuelBar" class="h-full bg-gradient-to-r from-red-500 via-amber-400 to-emerald-400 transition-all duration-100 rounded-full" style="width: 100%"></div>
+                    </div>
+                    <span id="fuelLabel" class="text-xs font-bold text-white w-9 text-right">100%</span>
+                </div>
+
+                <!-- Badges -->
+                <div class="flex items-center gap-1.5 sm:gap-2 flex-wrap">
+                    <div class="flex items-center gap-1 bg-amber-500/90 backdrop-blur-sm px-2.5 sm:px-3 py-1 rounded-xl border-2 border-amber-200 shadow-md">
+                        <span class="text-sm leading-none">🪙</span>
+                        <span id="hudCoins" class="text-white font-bold text-xs sm:text-sm drop-shadow">0</span>
+                    </div>
+                    <div class="flex items-center gap-1 bg-sky-600/90 backdrop-blur-sm px-2.5 sm:px-3 py-1 rounded-xl border-2 border-sky-200 shadow-md">
+                        <span class="text-sm leading-none">🏁</span>
+                        <span id="hudDist" class="text-white font-bold text-xs sm:text-sm drop-shadow">0 m</span>
+                    </div>
+                    <div class="flex items-center gap-1 bg-purple-600/85 backdrop-blur-sm px-2.5 sm:px-3 py-1 rounded-xl border-2 border-purple-200 shadow-md">
+                        <span class="text-[10px] text-purple-100 font-semibold">KM/J</span>
+                        <span id="hudSpeed" class="text-white font-bold text-xs sm:text-sm">0</span>
+                    </div>
+                    <div id="hudMapBadge" class="hidden sm:flex items-center gap-1 bg-slate-900/65 backdrop-blur-sm px-2.5 py-1 rounded-xl border border-white/30 text-white text-xs font-semibold">
+                        🌸 Musim Semi
+                    </div>
+                </div>
+            </div>
+
+            <!-- Right Controls -->
+            <div class="flex items-center gap-2 pointer-events-auto">
+                <button id="btnMute" title="Suara" class="w-10 h-10 sm:w-11 sm:h-11 rounded-2xl bg-white/90 hover:bg-white border-2 border-slate-300 shadow-lg flex items-center justify-center text-lg sm:text-xl active:scale-95 transition cursor-pointer">
+                    🔊
+                </button>
+                <button id="btnPause" title="Jeda" class="w-10 h-10 sm:w-11 sm:h-11 rounded-2xl bg-white/90 hover:bg-white border-2 border-slate-300 shadow-lg flex items-center justify-center text-lg sm:text-xl active:scale-95 transition cursor-pointer">
+                    ⏸️
+                </button>
+            </div>
+        </div>
+
+        <!-- Bottom Pedals -->
+        <div class="flex items-end justify-between w-full px-1 pb-2 sm:px-6 sm:pb-4 pointer-events-auto">
+            <button id="pedalRem" class="pedal pedal-rem w-24 h-24 sm:w-28 sm:h-28 rounded-3xl flex flex-col items-center justify-center text-white select-none cursor-pointer">
+                <span class="text-3xl sm:text-4xl leading-none mb-1">⬅️</span>
+                <span class="font-bold text-sm sm:text-base tracking-wider drop-shadow">REM</span>
+            </button>
+
+            <button id="pedalGas" class="pedal pedal-gas w-24 h-24 sm:w-28 sm:h-28 rounded-3xl flex flex-col items-center justify-center text-white select-none cursor-pointer">
+                <span class="text-3xl sm:text-4xl leading-none mb-1">➡️</span>
+                <span class="font-bold text-sm sm:text-base tracking-wider drop-shadow">GAS</span>
+            </button>
+        </div>
+    </div>
+
+    <!-- Floating Stunt / Pickup Text -->
+    <div id="floatingLayer" class="fixed inset-0 pointer-events-none z-20 overflow-hidden"></div>
+
+    <!-- START / MAIN MENU -->
+    <div id="startScreen" class="fixed inset-0 z-30 flex items-center justify-center bg-slate-900/40 backdrop-blur-[2px] p-3 sm:p-4">
+        <div class="bg-white/95 rounded-3xl shadow-2xl border-4 border-amber-400 max-w-md w-full p-5 sm:p-6 text-center max-h-[95vh] overflow-y-auto modal-scroll">
+            <div class="flex items-center justify-between mb-2">
+                <span class="inline-flex items-center gap-1 bg-amber-100 text-amber-700 text-xs font-bold px-3 py-1 rounded-full border border-amber-300">
+                    🪙 <span id="menuTotalCoins">0</span> Koin
+                </span>
+                <span class="inline-flex items-center gap-1 bg-sky-100 text-sky-700 text-xs font-bold px-3 py-1 rounded-full border border-sky-300">
+                    🏆 Rekor: <span id="menuBestDist">0</span> m
+                </span>
+            </div>
+
+            <div class="inline-block bg-gradient-to-r from-rose-500 to-orange-500 text-white text-[11px] font-bold px-3 py-0.5 rounded-full mb-1 shadow">
+                🛵 ULTIMATE EDITION
+            </div>
+            <h1 class="text-3xl sm:text-4xl font-bold text-slate-800 tracking-tight leading-tight">
+                Beat Climb
+            </h1>
+            <p class="text-slate-500 text-xs sm:text-sm mt-0.5 mb-3">
+                Bonceng pacar, tanjakan ekstrem, gaspol jangan sampai terjengkang!
+            </p>
+
+            <!-- Preview Couple & Bike Summary -->
+            <div class="flex items-center justify-center gap-5 mb-4 bg-sky-50 py-2.5 px-4 rounded-2xl border-2 border-sky-200">
+                <div class="flex flex-col items-center">
+                    <div id="previewDriver" class="w-14 h-14 rounded-full border-4 border-white shadow-md bg-amber-200 overflow-hidden flex items-center justify-center text-2xl relative">
+                        😎
+                    </div>
+                    <span class="text-[11px] font-bold text-slate-600 mt-1">Supir</span>
+                </div>
+                <div class="flex flex-col items-center">
+                    <span class="text-2xl text-rose-500 animate-pulse">❤️</span>
+                    <span id="menuSelectedBike" class="text-[10px] font-bold text-slate-500 mt-0.5 max-w-[110px] truncate">Honda Beat Standar</span>
+                </div>
+                <div class="flex flex-col items-center">
+                    <div id="previewPassenger" class="w-14 h-14 rounded-full border-4 border-white shadow-md bg-pink-200 overflow-hidden flex items-center justify-center text-2xl relative">
+                        🥰
+                    </div>
+                    <span class="text-[11px] font-bold text-slate-600 mt-1">Pacar</span>
+                </div>
+            </div>
+
+            <!-- Main Actions -->
+            <div class="flex flex-col gap-2.5">
+                <button id="btnStart" class="btn-3d w-full py-3 rounded-2xl bg-gradient-to-b from-emerald-400 to-emerald-600 text-white font-bold text-xl tracking-wide border-2 border-emerald-200 shadow-[0_5px_0_#047857] cursor-pointer">
+                    MULAI MAIN 🚀
+                </button>
+                <div class="grid grid-cols-2 gap-2.5">
+                    <button id="btnOpenGarage" class="btn-3d py-2.5 rounded-2xl bg-gradient-to-b from-amber-400 to-amber-500 text-white font-bold text-sm sm:text-base border-2 border-amber-200 shadow-[0_4px_0_#b45309] cursor-pointer">
+                        🔧 Garasi & Motor
+                    </button>
+                    <button id="btnOpenMaps" class="btn-3d py-2.5 rounded-2xl bg-gradient-to-b from-indigo-400 to-indigo-600 text-white font-bold text-sm sm:text-base border-2 border-indigo-200 shadow-[0_4px_0_#4338ca] cursor-pointer">
+                        🗺️ Pilih Map
+                    </button>
+                </div>
+                <div class="grid grid-cols-2 gap-2.5">
+                    <button id="btnOpenPhotos" class="btn-3d py-2.5 rounded-2xl bg-gradient-to-b from-sky-400 to-sky-600 text-white font-bold text-xs sm:text-sm border-2 border-sky-200 shadow-[0_4px_0_#0369a1] cursor-pointer">
+                        📷 Karakter & Foto
+                    </button>
+                    <label class="btn-3d py-2.5 rounded-2xl bg-gradient-to-b from-pink-400 to-rose-500 text-white font-bold text-xs sm:text-sm border-2 border-pink-200 shadow-[0_4px_0_#be123c] cursor-pointer flex items-center justify-center gap-1">
+                        🎵 <span id="bgmLabel">Musik MP3</span>
+                        <input type="file" id="inputBGM" accept="audio/*" class="hidden">
+                    </label>
+                </div>
+            </div>
+
+            <div class="mt-3 text-[11px] text-slate-500 flex items-center justify-center gap-2 flex-wrap">
+                <span>💻 <b>A / D</b> atau <b>← / →</b></span>
+                <span>•</span>
+                <span>📱 Pedal <b>REM / GAS</b></span>
+            </div>
+        </div>
+    </div>
+
+    <!-- GARAGE MODAL -->
+    <div id="garageModal" class="hidden fixed inset-0 z-40 flex items-center justify-center bg-slate-900/65 backdrop-blur-sm p-3 sm:p-4">
+        <div class="bg-white rounded-3xl shadow-2xl border-4 border-amber-400 max-w-lg w-full p-4 sm:p-5 max-h-[92vh] overflow-y-auto modal-scroll">
+            <div class="flex items-center justify-between mb-3 sticky top-0 bg-white pb-2 z-10 border-b border-slate-100">
+                <div>
+                    <h2 class="text-xl font-bold text-slate-800">🔧 Garasi & Upgrade</h2>
+                    <p class="text-xs text-slate-500">Beli motor baru & tingkatkan performa</p>
+                </div>
+                <div class="flex items-center gap-2">
+                    <span class="bg-amber-100 text-amber-700 font-bold text-xs sm:text-sm px-3 py-1 rounded-full border border-amber-300">
+                        🪙 <span id="garageCoins">0</span>
+                    </span>
+                    <button id="btnCloseGarage" class="w-9 h-9 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-600 font-bold text-lg flex items-center justify-center cursor-pointer">✕</button>
+                </div>
+            </div>
+
+            <!-- Bikes Grid -->
+            <div class="mb-4">
+                <h3 class="text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">Pilih Motor</h3>
+                <div id="bikeList" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5"></div>
+            </div>
+
+            <!-- Body Color Picker -->
+            <div class="mb-4 bg-slate-50 p-3 rounded-2xl border-2 border-slate-200">
+                <h3 class="text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">Warna Bodi Motor</h3>
+                <div id="colorPicker" class="flex items-center gap-2.5 flex-wrap"></div>
+            </div>
+
+            <!-- Upgrades -->
+            <div class="mb-4">
+                <h3 class="text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">Upgrade Performa (Lv. 1–5)</h3>
+                <div id="upgradeList" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5"></div>
+            </div>
+
+            <button id="btnGarageDone" class="btn-3d w-full py-3 rounded-2xl bg-gradient-to-b from-emerald-400 to-emerald-600 text-white font-bold text-lg shadow-[0_4px_0_#047857] cursor-pointer">
+                Simpan & Tutup ✅
+            </button>
+        </div>
+    </div>
+
+    <!-- MAP SELECTOR MODAL -->
+    <div id="mapModal" class="hidden fixed inset-0 z-40 flex items-center justify-center bg-slate-900/65 backdrop-blur-sm p-3 sm:p-4">
+        <div class="bg-white rounded-3xl shadow-2xl border-4 border-indigo-400 max-w-lg w-full p-4 sm:p-5 max-h-[92vh] overflow-y-auto modal-scroll">
+            <div class="flex items-center justify-between mb-3">
+                <div>
+                    <h2 class="text-xl font-bold text-slate-800">🗺️ Pilih Map & Cuaca</h2>
+                    <p class="text-xs text-slate-500">Setiap map punya cuaca & cengkeraman ban berbeda</p>
+                </div>
+                <button id="btnCloseMaps" class="w-9 h-9 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-600 font-bold text-lg flex items-center justify-center cursor-pointer">✕</button>
+            </div>
+
+            <div id="mapList" class="flex flex-col gap-2.5 mb-4"></div>
+
+            <button id="btnMapDone" class="btn-3d w-full py-3 rounded-2xl bg-gradient-to-b from-indigo-400 to-indigo-600 text-white font-bold text-lg shadow-[0_4px_0_#4338ca] cursor-pointer">
+                Pakai Map Ini ✅
+            </button>
+        </div>
+    </div>
+
+    <!-- CHARACTER & PHOTO CUSTOMIZER MODAL -->
+    <div id="photoModal" class="hidden fixed inset-0 z-40 flex items-center justify-center bg-slate-900/65 backdrop-blur-sm p-3 sm:p-4">
+        <div class="bg-white rounded-3xl shadow-2xl border-4 border-sky-400 max-w-lg w-full p-4 sm:p-5 max-h-[92vh] overflow-y-auto modal-scroll">
+            <div class="flex items-center justify-between mb-3">
+                <div>
+                    <h2 class="text-xl font-bold text-slate-800">📷 Karakter & Foto Kepala</h2>
+                    <p class="text-xs text-slate-500">Upload foto wajah, atur posisi/zoom & aksesori</p>
+                </div>
+                <button id="btnClosePhotos" class="w-9 h-9 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-600 font-bold text-lg flex items-center justify-center cursor-pointer">✕</button>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-4">
+                <!-- Driver Card -->
+                <div class="bg-slate-50 p-3 rounded-2xl border-2 border-slate-200 flex flex-col items-center">
+                    <canvas id="canvasPreviewDriver" width="110" height="110" class="w-24 h-24 rounded-full border-4 border-white shadow-md bg-amber-100 mb-2"></canvas>
+                    <span class="text-sm font-bold text-slate-700 mb-1.5">Supir (Depan)</span>
+                    <div class="flex gap-1.5 mb-2">
+                        <label class="cursor-pointer bg-sky-500 hover:bg-sky-600 text-white text-xs font-bold px-3 py-1.5 rounded-xl shadow">
+                            Pilih Foto
+                            <input type="file" id="inputDriverPhoto" accept="image/*" class="hidden">
+                        </label>
+                        <button id="btnResetDriver" class="text-xs bg-slate-200 hover:bg-rose-100 hover:text-rose-600 text-slate-600 px-2.5 py-1.5 rounded-xl font-bold cursor-pointer">Reset</button>
+                    </div>
+                    <div class="w-full space-y-1 text-[11px] text-slate-600">
+                        <label class="flex justify-between"><span>Geser X</span><span id="dOffXVal">0</span></label>
+                        <input type="range" id="dOffX" min="-50" max="50" value="0" class="w-full accent-sky-500">
+                        <label class="flex justify-between"><span>Geser Y</span><span id="dOffYVal">0</span></label>
+                        <input type="range" id="dOffY" min="-50" max="50" value="0" class="w-full accent-sky-500">
+                        <label class="flex justify-between"><span>Zoom</span><span id="dScaleVal">1.0x</span></label>
+                        <input type="range" id="dScale" min="0.8" max="2.5" step="0.05" value="1" class="w-full accent-sky-500">
+                    </div>
+                    <div class="w-full mt-2">
+                        <span class="text-[11px] font-bold text-slate-500 block mb-1">Aksesori:</span>
+                        <select id="dAccessory" class="w-full text-xs font-bold p-1.5 rounded-xl border border-slate-300 bg-white">
+                            <option value="none">Tanpa Aksesori</option>
+                            <option value="helm">🪖 Helm Bogo</option>
+                            <option value="glasses">🕶️ Kacamata Hitam</option>
+                            <option value="hat">🧢 Topi Kece</option>
+                        </select>
+                    </div>
+                </div>
+
+                <!-- Passenger Card -->
+                <div class="bg-slate-50 p-3 rounded-2xl border-2 border-slate-200 flex flex-col items-center">
+                    <canvas id="canvasPreviewPassenger" width="110" height="110" class="w-24 h-24 rounded-full border-4 border-white shadow-md bg-pink-100 mb-2"></canvas>
+                    <span class="text-sm font-bold text-slate-700 mb-1.5">Pacar (Belakang)</span>
+                    <div class="flex gap-1.5 mb-2">
+                        <label class="cursor-pointer bg-rose-500 hover:bg-rose-600 text-white text-xs font-bold px-3 py-1.5 rounded-xl shadow">
+                            Pilih Foto
+                            <input type="file" id="inputPassengerPhoto" accept="image/*" class="hidden">
+                        </label>
+                        <button id="btnResetPassenger" class="text-xs bg-slate-200 hover:bg-rose-100 hover:text-rose-600 text-slate-600 px-2.5 py-1.5 rounded-xl font-bold cursor-pointer">Reset</button>
+                    </div>
+                    <div class="w-full space-y-1 text-[11px] text-slate-600">
+                        <label class="flex justify-between"><span>Geser X</span><span id="pOffXVal">0</span></label>
+                        <input type="range" id="pOffX" min="-50" max="50" value="0" class="w-full accent-rose-500">
+                        <label class="flex justify-between"><span>Geser Y</span><span id="pOffYVal">0</span></label>
+                        <input type="range" id="pOffY" min="-50" max="50" value="0" class="w-full accent-rose-500">
+                        <label class="flex justify-between"><span>Zoom</span><span id="pScaleVal">1.0x</span></label>
+                        <input type="range" id="pScale" min="0.8" max="2.5" step="0.05" value="1" class="w-full accent-rose-500">
+                    </div>
+                    <div class="w-full mt-2">
+                        <span class="text-[11px] font-bold text-slate-500 block mb-1">Aksesori:</span>
+                        <select id="pAccessory" class="w-full text-xs font-bold p-1.5 rounded-xl border border-slate-300 bg-white">
+                            <option value="none">Tanpa Aksesori</option>
+                            <option value="helm">🪖 Helm Bogo</option>
+                            <option value="glasses">🕶️ Kacamata Hitam</option>
+                            <option value="hat">🧢 Topi Kece</option>
+                        </select>
+                    </div>
+                </div>
+            </div>
+
+            <button id="btnSavePhotos" class="btn-3d w-full py-3 rounded-2xl bg-gradient-to-b from-emerald-400 to-emerald-600 text-white font-bold text-lg shadow-[0_4px_0_#047857] cursor-pointer">
+                Selesai & Simpan ✅
+            </button>
+        </div>
+    </div>
+
+    <!-- PAUSE MODAL -->
+    <div id="pauseModal" class="hidden fixed inset-0 z-30 flex items-center justify-center bg-slate-900/55 backdrop-blur-sm p-4">
+        <div class="bg-white rounded-3xl shadow-2xl border-4 border-slate-300 max-w-xs w-full p-5 text-center">
+            <h2 class="text-2xl font-bold text-slate-800 mb-4">⏸️ Jeda Sebentar</h2>
+            <div class="flex flex-col gap-2.5">
+                <button id="btnResume" class="btn-3d w-full py-3 rounded-2xl bg-gradient-to-b from-emerald-400 to-emerald-600 text-white font-bold text-lg shadow-[0_4px_0_#047857] cursor-pointer">
+                    LANJUT MAIN ▶️
+                </button>
+                <button id="btnPauseRestart" class="btn-3d w-full py-2.5 rounded-2xl bg-gradient-to-b from-amber-400 to-amber-500 text-white font-bold text-base shadow-[0_4px_0_#b45309] cursor-pointer">
+                    🔄 Ulang dari Awal
+                </button>
+                <button id="btnPauseMenu" class="btn-3d w-full py-2.5 rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-base border-2 border-slate-300 cursor-pointer">
+                    🏠 Menu Utama / Garasi
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- GAME OVER MODAL -->
+    <div id="gameOverModal" class="hidden fixed inset-0 z-30 flex items-center justify-center bg-slate-900/65 backdrop-blur-sm p-4">
+        <div class="bg-white rounded-3xl shadow-2xl border-4 border-rose-400 max-w-sm w-full p-5 text-center">
+            <div id="gameOverEmoji" class="text-5xl mb-1">🤕</div>
+            <h2 id="gameOverTitle" class="text-2xl sm:text-3xl font-bold text-rose-600">Kepala Patah!</h2>
+            <p id="gameOverReason" class="text-slate-500 text-sm mb-4">Waduh, terjengkang nih!</p>
+
+            <div class="grid grid-cols-2 gap-3 mb-4 bg-slate-50 p-3 rounded-2xl border-2 border-slate-200">
+                <div>
+                    <div class="text-[11px] text-slate-400 font-bold">JARAK</div>
+                    <div id="goDist" class="text-xl font-bold text-sky-600">0 m</div>
+                </div>
+                <div>
+                    <div class="text-[11px] text-slate-400 font-bold">KOIN DAPAT</div>
+                    <div id="goRunCoins" class="text-xl font-bold text-amber-500">+0</div>
+                </div>
+            </div>
+
+            <div class="text-xs font-bold text-amber-600 bg-amber-50 border border-amber-200 rounded-xl py-1.5 mb-4">
+                Total Tabungan Koin: 🪙 <span id="goTotalCoins">0</span>
+            </div>
+
+            <div class="flex flex-col gap-2.5">
+                <button id="btnRestart" class="btn-3d w-full py-3 rounded-2xl bg-gradient-to-b from-emerald-400 to-emerald-600 text-white font-bold text-xl shadow-[0_5px_0_#047857] cursor-pointer">
+                    MAIN LAGI 🔁
+                </button>
+                <div class="grid grid-cols-2 gap-2">
+                    <button id="btnGoGarage" class="btn-3d py-2.5 rounded-2xl bg-amber-400 text-white font-bold text-sm shadow-[0_3px_0_#b45309] cursor-pointer">
+                        🔧 Garasi
+                    </button>
+                    <button id="btnGoMenu" class="btn-3d py-2.5 rounded-2xl bg-slate-200 text-slate-700 font-bold text-sm border border-slate-300 cursor-pointer">
+                        🏠 Menu
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        /**
+         * BEAT CLIMB: BONCENG PACAR (ULTIMATE EDITION)
+         * Single-file 2D Physics Driving Game
+         */
+
+        // ==========================================
+        // 1. DATA CONFIG: BIKES, COLORS, MAPS
+        // ==========================================
+        const BIKES = [
+            {
+                id: 'beat',
+                name: 'Honda Beat Standar',
+                price: 0,
+                emoji: '🛵',
+                desc: 'Irit, lincah, cocok buat bonceng santai.',
+                power: 540,
+                maxSpeed: 560,
+                wheelieTorque: 3.1,
+                suspStiff: 15,
+                grip: 1.0,
+                fuelBurn: 1.0,
+                wheelBase: 76,
+                wheelRadius: 20,
+                bodyStyle: 'scooter'
+            },
+            {
+                id: 'daytona',
+                name: 'Beat Bore-Up Daytona P20',
+                price: 500,
+                emoji: '🔥',
+                desc: 'Tarikan jambak! Gampang wheelie & ngebut.',
+                power: 680,
+                maxSpeed: 680,
+                wheelieTorque: 4.1,
+                suspStiff: 17,
+                grip: 1.15,
+                fuelBurn: 1.15,
+                wheelBase: 78,
+                wheelRadius: 21,
+                bodyStyle: 'scooter_sport'
+            },
+            {
+                id: 'klx',
+                name: 'Trail KLX',
+                price: 1500,
+                emoji: '🏍️',
+                desc: 'Suspensi empuk, kuat di tanjakan curam!',
+                power: 750,
+                maxSpeed: 640,
+                wheelieTorque: 3.7,
+                suspStiff: 13,
+                grip: 1.38,
+                fuelBurn: 1.1,
+                wheelBase: 86,
+                wheelRadius: 25,
+                bodyStyle: 'trail'
+            },
+            {
+                id: 'moge',
+                name: 'Moge Racing',
+                price: 3500,
+                emoji: '🏎️',
+                desc: 'Super kencang! Hati-hati gampang terjengkang.',
+                power: 910,
+                maxSpeed: 840,
+                wheelieTorque: 4.6,
+                suspStiff: 20,
+                grip: 1.25,
+                fuelBurn: 1.35,
+                wheelBase: 88,
+                wheelRadius: 23,
+                bodyStyle: 'moge'
+            }
+        ];
+
+        const BIKE_COLORS = [
+            { name: 'Merah', hex: '#e11d48', dark: '#881337' },
+            { name: 'Biru', hex: '#0284c7', dark: '#0c4a6e' },
+            { name: 'Hitam', hex: '#334155', dark: '#0f172a' },
+            { name: 'Kuning', hex: '#eab308', dark: '#854d0e' },
+            { name: 'Pink', hex: '#ec4899', dark: '#831843' },
+            { name: 'Hijau', hex: '#16a34a', dark: '#14532d' }
+        ];
+
+        const UPGRADE_META = [
+            { key: 'engine', name: 'Mesin', icon: '⚙️', desc: 'Akselerasi & top speed', baseCost: 150 },
+            { key: 'suspension', name: 'Suspensi', icon: '🔩', desc: 'Lebih stabil & empuk', baseCost: 150 },
+            { key: 'grip', name: 'Ban', icon: '🛞', desc: 'Anti selip di hujan/salju', baseCost: 150 },
+            { key: 'fuel', name: 'Tangki Bensin', icon: '⛽', desc: 'Bensin lebih awet', baseCost: 120 }
+        ];
+
+        const MAPS = [
+            {
+                id: 'spring',
+                name: 'Musim Semi',
+                emoji: '🌸',
+                desc: 'Bukit hijau cerah bertabur bunga, cengkeraman normal.',
+                skyTop: '#0ea5e9', skyMid: '#7dd3fc', skyBot: '#e0f2fe',
+                hill1: '#38bdf8', hill2: '#4ade80',
+                dirt: '#78350f', dirtTop: '#92400e',
+                grass: '#22c55e', grassHi: '#86efac',
+                gripMul: 1.0,
+                weather: 'flowers',
+                dark: false
+            },
+            {
+                id: 'summer',
+                name: 'Musim Panas',
+                emoji: '☀️',
+                desc: 'Gurun oranye terik & matahari besar, jalanan kering.',
+                skyTop: '#ea580c', skyMid: '#fb923c', skyBot: '#fef08a',
+                hill1: '#f59e0b', hill2: '#d97706',
+                dirt: '#9a3412', dirtTop: '#c2410c',
+                grass: '#f59e0b', grassHi: '#fde047',
+                gripMul: 1.05,
+                weather: 'sun',
+                dark: false
+            },
+            {
+                id: 'rain',
+                name: 'Mode Hujan',
+                emoji: '🌧️',
+                desc: 'Langit mendung & hujan deras! Aspal licin, ati-ati.',
+                skyTop: '#1e293b', skyMid: '#334155', skyBot: '#64748b',
+                hill1: '#334155', hill2: '#1e293b',
+                dirt: '#3f3f46', dirtTop: '#27272a',
+                grass: '#15803d', grassHi: '#4ade80',
+                gripMul: 0.68,
+                weather: 'rain',
+                dark: false
+            },
+            {
+                id: 'snow',
+                name: 'Mode Salju',
+                emoji: '❄️',
+                desc: 'Bukit es super licin & hujan salju! Tantangan ekstrem.',
+                skyTop: '#0284c7', skyMid: '#bae6fd', skyBot: '#f0f9ff',
+                hill1: '#7dd3fc', hill2: '#e0f2fe',
+                dirt: '#475569', dirtTop: '#94a3b8',
+                grass: '#f8fafc', grassHi: '#ffffff',
+                gripMul: 0.45,
+                weather: 'snow',
+                dark: false
+            },
+            {
+                id: 'horror',
+                name: 'Mode Horor',
+                emoji: '👻',
+                desc: 'Malam gelap berkabut, hanya dibantu lampu depan motor!',
+                skyTop: '#020617', skyMid: '#0f172a', skyBot: '#1e1b4b',
+                hill1: '#0f172a', hill2: '#1e1b4b',
+                dirt: '#09090b', dirtTop: '#18181b',
+                grass: '#312e81', grassHi: '#6366f1',
+                gripMul: 0.85,
+                weather: 'horror',
+                dark: true
+            }
+        ];
+
+        // ==========================================
+        // 2. SAVE DATA (localStorage)
+        // ==========================================
+        const DEFAULT_SAVE = {
+            totalCoins: 200,
+            bestDist: 0,
+            unlockedBikes: ['beat'],
+            selectedBike: 'beat',
+            selectedColor: 0,
+            selectedMap: 'spring',
+            upgrades: { engine: 1, suspension: 1, grip: 1, fuel: 1 },
+            driver: { offX: 0, offY: 0, scale: 1, acc: 'none' },
+            passenger: { offX: 0, offY: 0, scale: 1, acc: 'none' }
+        };
+
+        let saveData = loadSave();
+
+        function loadSave() {
+            try {
+                const raw = localStorage.getItem('beatClimbUltimateSave');
+                if (!raw) return JSON.parse(JSON.stringify(DEFAULT_SAVE));
+                const parsed = JSON.parse(raw);
+                return {
+                    ...JSON.parse(JSON.stringify(DEFAULT_SAVE)),
+                    ...parsed,
+                    upgrades: { ...DEFAULT_SAVE.upgrades, ...(parsed.upgrades || {}) },
+                    driver: { ...DEFAULT_SAVE.driver, ...(parsed.driver || {}) },
+                    passenger: { ...DEFAULT_SAVE.passenger, ...(parsed.passenger || {}) }
+                };
+            } catch (e) {
+                return JSON.parse(JSON.stringify(DEFAULT_SAVE));
+            }
+        }
+
+        function persistSave() {
+            try {
+                localStorage.setItem('beatClimbUltimateSave', JSON.stringify(saveData));
+            } catch (e) {}
+        }
+
+        function getCurrentBike() {
+            return BIKES.find(b => b.id === saveData.selectedBike) || BIKES[0];
+        }
+
+        function getCurrentMap() {
+            return MAPS.find(m => m.id === saveData.selectedMap) || MAPS[0];
+        }
+
+        function getCurrentColor() {
+            return BIKE_COLORS[saveData.selectedColor] || BIKE_COLORS[0];
+        }
+
+        // ==========================================
+        // 3. AUDIO ENGINE (Web Audio + Custom MP3)
+        // ==========================================
+        class SoundEngine {
+            constructor() {
+                this.ctx = null;
+                this.muted = false;
+                this.engineRunning = false;
+                this.bgmAudio = null;
+            }
+
+            init() {
+                if (!this.ctx) {
+                    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                    if (AudioCtx) this.ctx = new AudioCtx();
+                }
+                if (this.ctx && this.ctx.state === 'suspended') {
+                    this.ctx.resume();
+                }
+            }
+
+            setMuted(m) {
+                this.muted = m;
+                if (this.engineGain && this.ctx) {
+                    this.engineGain.gain.setTargetAtTime(m ? 0 : 0.04, this.ctx.currentTime, 0.05);
+                }
+                if (this.bgmAudio) {
+                    this.bgmAudio.muted = m;
+                }
+            }
+
+            setCustomBGM(url) {
+                if (this.bgmAudio) {
+                    this.bgmAudio.pause();
+                }
+                this.bgmAudio = new Audio(url);
+                this.bgmAudio.loop = true;
+                this.bgmAudio.volume = 0.35;
+                this.bgmAudio.muted = this.muted;
+                this.bgmAudio.play().catch(() => {});
+            }
+
+            startEngine() {
+                if (!this.ctx || this.engineRunning) return;
+                try {
+                    const osc = this.ctx.createOscillator();
+                    const osc2 = this.ctx.createOscillator();
+                    const filter = this.ctx.createBiquadFilter();
+                    const gain = this.ctx.createGain();
+                    osc.type = 'sawtooth';
+                    osc2.type = 'triangle';
+                    osc.frequency.value = 50;
+                    osc2.frequency.value = 100;
+                    filter.type = 'lowpass';
+                    filter.frequency.value = 230;
+                    gain.gain.value = 0;
+
+                    osc.connect(filter);
+                    osc2.connect(filter);
+                    filter.connect(gain);
+                    gain.connect(this.ctx.destination);
+                    osc.start();
+                    osc2.start();
+
+                    this.engineOsc = osc;
+                    this.engineOsc2 = osc2;
+                    this.engineFilter = filter;
+                    this.engineGain = gain;
+                    this.engineRunning = true;
+                } catch (e) {}
+            }
+
+            updateEngine(throttle, speedAbs, active) {
+                if (!this.engineRunning || !this.ctx) return;
+                const now = this.ctx.currentTime;
+                if (!active || this.muted) {
+                    this.engineGain.gain.setTargetAtTime(0, now, 0.08);
+                    return;
+                }
+                const bike = getCurrentBike();
+                const pitchBoost = bike.id === 'moge' ? 1.45 : bike.id === 'daytona' ? 1.18 : 1.0;
+                const freq = (45 + Math.abs(throttle) * 62 + Math.min(speedAbs * 0.09, 55)) * pitchBoost;
+                this.engineOsc.frequency.setTargetAtTime(freq, now, 0.05);
+                this.engineOsc2.frequency.setTargetAtTime(freq * 1.98, now, 0.05);
+                this.engineFilter.frequency.setTargetAtTime(200 + Math.abs(throttle) * 380, now, 0.05);
+                this.engineGain.gain.setTargetAtTime(0.032 + Math.abs(throttle) * 0.042, now, 0.05);
+            }
+
+            playCoin() {
+                if (!this.ctx || this.muted) return;
+                const now = this.ctx.currentTime;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(987, now);
+                osc.frequency.setValueAtTime(1318, now + 0.055);
+                gain.gain.setValueAtTime(0.14, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.24);
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start(now);
+                osc.stop(now + 0.24);
+            }
+
+            playFuel() {
+                if (!this.ctx || this.muted) return;
+                const now = this.ctx.currentTime;
+                [300, 440, 580].forEach((f, i) => {
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    osc.type = 'triangle';
+                    osc.frequency.setValueAtTime(f, now + i * 0.055);
+                    gain.gain.setValueAtTime(0.15, now + i * 0.055);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.055 + 0.14);
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+                    osc.start(now + i * 0.055);
+                    osc.stop(now + i * 0.055 + 0.14);
+                });
+            }
+
+            playStunt() {
+                if (!this.ctx || this.muted) return;
+                const now = this.ctx.currentTime;
+                [523, 659, 784, 1046].forEach((f, i) => {
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    osc.type = 'triangle';
+                    osc.frequency.setValueAtTime(f, now + i * 0.05);
+                    gain.gain.setValueAtTime(0.14, now + i * 0.05);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.05 + 0.18);
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+                    osc.start(now + i * 0.05);
+                    osc.stop(now + i * 0.05 + 0.18);
+                });
+            }
+
+            // Dramatic synthesized Neck Snap ("KREK!") sound effect
+            playNeckSnap() {
+                if (!this.ctx || this.muted) return;
+                const now = this.ctx.currentTime;
+
+                // 1. Crisp bone-crack noise burst
+                const bufferSize = this.ctx.sampleRate * 0.09;
+                const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+                const data = buffer.getChannelData(0);
+                for (let i = 0; i < bufferSize; i++) {
+                    const env = Math.pow(1 - i / bufferSize, 2.2);
+                    data[i] = (Math.random() * 2 - 1) * env;
+                }
+                const noise = this.ctx.createBufferSource();
+                noise.buffer = buffer;
+
+                const bandpass = this.ctx.createBiquadFilter();
+                bandpass.type = 'bandpass';
+                bandpass.frequency.setValueAtTime(1450, now);
+                bandpass.Q.value = 1.6;
+
+                const nGain = this.ctx.createGain();
+                nGain.gain.setValueAtTime(0.55, now);
+                nGain.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
+
+                noise.connect(bandpass);
+                bandpass.connect(nGain);
+                nGain.connect(this.ctx.destination);
+                noise.start(now);
+
+                // 2. Second smaller snap tick
+                const noise2 = this.ctx.createBufferSource();
+                noise2.buffer = buffer;
+                const nGain2 = this.ctx.createGain();
+                nGain2.gain.setValueAtTime(0.38, now + 0.045);
+                nGain2.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
+                noise2.connect(bandpass);
+                noise2.connect(nGain2);
+                nGain2.connect(this.ctx.destination);
+                noise2.start(now + 0.045);
+
+                // 3. Low dramatic thud
+                const osc = this.ctx.createOscillator();
+                const oGain = this.ctx.createGain();
+                osc.type = 'sawtooth';
+                osc.frequency.setValueAtTime(150, now);
+                osc.frequency.exponentialRampToValueAtTime(38, now + 0.35);
+                oGain.gain.setValueAtTime(0.28, now);
+                oGain.gain.exponentialRampToValueAtTime(0.001, now + 0.35);
+                osc.connect(oGain);
+                oGain.connect(this.ctx.destination);
+                osc.start(now);
+                osc.stop(now + 0.35);
+            }
+        }
+
+        const sound = new SoundEngine();
+
+        // ==========================================
+        // 4. CANVAS & STATE
+        // ==========================================
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+
+        let width = window.innerWidth;
+        let height = window.innerHeight;
+        let dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+        function resizeCanvas() {
+            width = window.innerWidth;
+            height = window.innerHeight;
+            dpr = Math.min(window.devicePixelRatio || 1, 2);
+            canvas.width = width * dpr;
+            canvas.height = height * dpr;
+            ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        }
+        window.addEventListener('resize', resizeCanvas);
+        resizeCanvas();
+
+        let driverHeadImg = null;
+        let passengerHeadImg = null;
+
+        let gameState = 'MENU';
+        const keys = { gas: false, brake: false };
+
+        let camX = 0;
+        let camY = 0;
+        let runCoins = 0;
+        let distance = 0;
+        let fuel = 100;
+        const startX = 120;
+
+        let airTime = 0;
+        let wheelieTime = 0;
+        let flipAngleAccum = 0;
+        let wasGrounded = true;
+
+        const bike = {
+            x: startX,
+            y: 0,
+            vx: 0,
+            vy: 0,
+            angle: 0,
+            angVel: 0,
+            wheelRot: 0,
+            suspCompression: 0,
+            grounded: false
+        };
+
+        let collectibles = [];
+        let particles = [];
+        let weatherDrops = [];
+        let clouds = [];
+        let lastGenX = 0;
+        let lastFuelX = 0;
+
+        for (let i = 0; i < 10; i++) {
+            clouds.push({ x: Math.random() * 1600, y: 40 + Math.random() * 160, scale: 0.65 + Math.random() * 0.85 });
+        }
+        for (let i = 0; i < 95; i++) {
+            weatherDrops.push({
+                x: Math.random() * 1400,
+                y: Math.random() * 900,
+                speed: 220 + Math.random() * 280,
+                size: 1.5 + Math.random() * 3
+            });
+        }
+
+        // ==========================================
+        // 5. PROCEDURAL TERRAIN (Escalating Difficulty)
+        // ==========================================
+        function getTerrainHeight(x) {
+            if (x < 280) return 380;
+            const d = x - 280;
+            // Escalates steeper & bumpier as distance grows
+            const diff = Math.min(d / 6200, 1.35);
+            const w1 = Math.sin(d * (0.003 + diff * 0.0007)) * (58 + diff * 125);
+            const w2 = Math.sin(d * (0.0076 + diff * 0.001) + 1.2) * (24 + diff * 62);
+            const w3 = Math.cos(d * 0.0155 + 0.4) * (10 + diff * 34);
+            return 380 - (w1 + w2 + w3) * Math.min(d / 420, 1);
+        }
+
+        function getTerrainSlope(x) {
+            const dx = 4;
+            return Math.atan2(getTerrainHeight(x + dx) - getTerrainHeight(x - dx), dx * 2);
+        }
+
+        function generateAhead(targetX) {
+            while (lastGenX < targetX) {
+                lastGenX += 110;
+                if (lastGenX > 360 && Math.random() < 0.75) {
+                    const count = 2 + Math.floor(Math.random() * 4);
+                    for (let i = 0; i < count; i++) {
+                        const cx = lastGenX + i * 44;
+                        const cy = getTerrainHeight(cx) - 42 - Math.sin((i / (count - 1 || 1)) * Math.PI) * 20;
+                        const r = Math.random();
+                        const type = r < 0.14 ? 'boba' : r < 0.24 ? 'heart' : 'coin';
+                        collectibles.push({ type, x: cx, y: cy, collected: false, bob: Math.random() * Math.PI * 2 });
+                    }
+                    lastGenX += count * 44;
+                }
+                if (lastGenX - lastFuelX > 960) {
+                    lastFuelX = lastGenX;
+                    collectibles.push({ type: 'fuel', x: lastGenX, y: getTerrainHeight(lastGenX) - 34, collected: false, bob: 0 });
+                }
+            }
+            collectibles = collectibles.filter(c => c.x > camX - 600 && !c.collected);
+        }
+
+        function showFloatingText(text, color = '#fbbf24') {
+            const layer = document.getElementById('floatingLayer');
+            const el = document.createElement('div');
+            el.className = 'floating-text absolute font-bold text-xl sm:text-3xl drop-shadow-[0_3px_0_rgba(0,0,0,0.55)] whitespace-nowrap';
+            el.style.left = '50%';
+            el.style.top = '32%';
+            el.style.color = color;
+            el.textContent = text;
+            layer.appendChild(el);
+            setTimeout(() => el.remove(), 1150);
+        }
+
+        function spawnParticle(x, y, vx, vy, size, color, life) {
+            particles.push({ x, y, vx, vy, size, color, life, maxLife: life });
+        }
+
+        // ==========================================
+        // 6. GAME CONTROL
+        // ==========================================
+        function resetGame() {
+            const cfg = getCurrentBike();
+            bike.x = startX;
+            bike.y = getTerrainHeight(startX) - cfg.wheelRadius - 26;
+            bike.vx = 0;
+            bike.vy = 0;
+            bike.angle = 0;
+            bike.angVel = 0;
+            bike.wheelRot = 0;
+            bike.suspCompression = 0;
+            bike.grounded = true;
+
+            camX = bike.x;
+            camY = bike.y;
+            runCoins = 0;
+            distance = 0;
+            fuel = 100;
+            airTime = 0;
+            wheelieTime = 0;
+            flipAngleAccum = 0;
+            wasGrounded = true;
+
+            collectibles = [];
+            particles = [];
+            lastGenX = 280;
+            lastFuelX = 100;
+            generateAhead(bike.x + 1800);
+            updateHUD();
+        }
+
+        function startGame() {
+            sound.init();
+            sound.startEngine();
+            resetGame();
+            gameState = 'PLAYING';
+            document.getElementById('startScreen').classList.add('hidden');
+            document.getElementById('gameOverModal').classList.add('hidden');
+            document.getElementById('pauseModal').classList.add('hidden');
+            document.getElementById('hud').classList.remove('hidden');
+            const m = getCurrentMap();
+            document.getElementById('hudMapBadge').textContent = `${m.emoji} ${m.name}`;
+        }
+
+        function goToMainMenu() {
+            gameState = 'MENU';
+            sound.updateEngine(0, 0, false);
+            refreshMenuUI();
+            document.getElementById('hud').classList.add('hidden');
+            document.getElementById('pauseModal').classList.add('hidden');
+            document.getElementById('gameOverModal').classList.add('hidden');
+            document.getElementById('startScreen').classList.remove('hidden');
+        }
+
+        function triggerGameOver(title, reason, emoji, isSnap = false) {
+            if (gameState === 'GAMEOVER') return;
+            gameState = 'GAMEOVER';
+            sound.updateEngine(0, 0, false);
+            if (isSnap) sound.playNeckSnap();
+
+            saveData.totalCoins += runCoins;
+            if (distance > saveData.bestDist) {
+                saveData.bestDist = distance;
+            }
+            persistSave();
+
+            document.getElementById('gameOverEmoji').textContent = emoji;
+            document.getElementById('gameOverTitle').textContent = title;
+            document.getElementById('gameOverReason').textContent = reason;
+            document.getElementById('goDist').textContent = distance + ' m';
+            document.getElementById('goRunCoins').textContent = '+' + runCoins;
+            document.getElementById('goTotalCoins').textContent = saveData.totalCoins;
+            document.getElementById('gameOverModal').classList.remove('hidden');
+            document.getElementById('hud').classList.add('hidden');
+        }
+
+        function updateHUD() {
+            const pct = Math.max(0, Math.min(100, fuel));
+            document.getElementById('fuelBar').style.width = pct + '%';
+            document.getElementById('fuelLabel').textContent = Math.round(pct) + '%';
+            document.getElementById('hudCoins').textContent = saveData.totalCoins + runCoins;
+            document.getElementById('hudDist').textContent = distance + ' m';
+            document.getElementById('hudSpeed').textContent = Math.round(Math.abs(bike.vx) * 0.14);
+        }
+
+        // ==========================================
+        // 7. PHYSICS UPDATE
+        // ==========================================
+        function normalizeAngle(a) {
+            while (a > Math.PI) a -= Math.PI * 2;
+            while (a < -Math.PI) a += Math.PI * 2;
+            return a;
+        }
+
+        function updatePhysics(dt) {
+            if (gameState !== 'PLAYING') return;
+
+            const cfg = getCurrentBike();
+            const map = getCurrentMap();
+            const upg = saveData.upgrades;
+
+            const engineMul = 1 + (upg.engine - 1) * 0.14;
+            const suspBonus = (upg.suspension - 1) * 1.6;
+            const gripMul = cfg.grip * map.gripMul * (1 + (upg.grip - 1) * 0.14);
+            const fuelEfficiency = 1 + (upg.fuel - 1) * 0.18;
+
+            const gravity = 840;
+            const throttle = (keys.gas ? 1 : 0) - (keys.brake ? 1 : 0);
+
+            // Fuel consumption
+            fuel -= ((1.5 + Math.abs(throttle) * 2.1) * cfg.fuelBurn / fuelEfficiency) * dt;
+            if (fuel <= 0) {
+                fuel = 0;
+                if (Math.abs(bike.vx) < 25) {
+                    triggerGameOver('Bensin Habis!', 'Yah, lupa mampir isi bensin bareng ayang!', '⛽', false);
+                    return;
+                }
+            }
+            const effThrottle = fuel > 0 ? throttle : 0;
+
+            const cosA = Math.cos(bike.angle);
+            const sinA = Math.sin(bike.angle);
+            const halfWB = cfg.wheelBase * 0.5;
+
+            const rearWX = bike.x - cosA * halfWB;
+            const rearWY = bike.y - sinA * halfWB + 22;
+            const frontWX = bike.x + cosA * halfWB;
+            const frontWY = bike.y + sinA * halfWB + 22;
+
+            const rearPen = (rearWY + cfg.wheelRadius) - getTerrainHeight(rearWX);
+            const frontPen = (frontWY + cfg.wheelRadius) - getTerrainHeight(frontWX);
+
+            const rearOnGround = rearPen > 0;
+            const frontOnGround = frontPen > 0;
+            bike.grounded = rearOnGround || frontOnGround;
+
+            bike.vy += gravity * dt;
+
+            if (bike.grounded) {
+                const maxPen = Math.max(rearPen, frontPen, 0);
+                bike.y -= maxPen * 0.68;
+                bike.suspCompression = Math.min(11, maxPen * 0.65);
+
+                const avgSlope = getTerrainSlope((rearWX + frontWX) * 0.5);
+                if (bike.vy > 0) bike.vy *= 0.25;
+
+                // Drive force scaled by traction/grip
+                const traction = Math.min(1.35, Math.max(0.38, gripMul));
+                const driveForce = effThrottle > 0 ? cfg.power * engineMul * traction : (effThrottle < 0 ? -cfg.power * 0.7 * traction : 0);
+                const slopeGrav = Math.sin(avgSlope) * gravity * 0.58;
+
+                bike.vx += (driveForce * Math.cos(avgSlope) + slopeGrav) * dt;
+                bike.vx *= Math.pow(map.id === 'snow' ? 0.72 : 0.56, dt);
+                const maxSpd = cfg.maxSpeed * engineMul;
+                bike.vx = Math.max(-290, Math.min(maxSpd, bike.vx));
+
+                // Slope alignment & bouncy Hill Climb Racing wheelie feel
+                const angleDiff = normalizeAngle(avgSlope - bike.angle);
+                bike.angVel += angleDiff * (cfg.suspStiff + suspBonus) * dt;
+                bike.angVel *= Math.pow(0.11, dt);
+
+                // Easy to wheelie / flip backward ("terjengkang") if accelerating uphill!
+                const uphillFactor = avgSlope < -0.15 ? 1.35 : 1.0;
+                if (effThrottle > 0) bike.angVel -= cfg.wheelieTorque * uphillFactor * dt;
+                if (effThrottle < 0) bike.angVel += cfg.wheelieTorque * 0.9 * dt;
+
+                // Wheelie bonus
+                if (rearOnGround && !frontOnGround && bike.vx > 80) {
+                    wheelieTime += dt;
+                    if (wheelieTime > 1.2) {
+                        runCoins += 15;
+                        sound.playStunt();
+                        showFloatingText('WHEELIE! +15 🪙', '#38bdf8');
+                        wheelieTime = 0;
+                    }
+                } else {
+                    wheelieTime = Math.max(0, wheelieTime - dt * 2);
+                }
+
+                // Air time & Flip bonus on landing
+                if (!wasGrounded) {
+                    const flips = Math.floor(Math.abs(flipAngleAccum) / (Math.PI * 1.6));
+                    if (flips >= 1) {
+                        const bonus = flips * 40;
+                        runCoins += bonus;
+                        sound.playStunt();
+                        showFloatingText(flips > 1 ? `${flips}x SALTO! +${bonus} 🪙` : `SALTO! +${bonus} 🪙`, '#34d399');
+                    } else if (airTime > 1.15) {
+                        runCoins += 20;
+                        sound.playStunt();
+                        showFloatingText('AIR TIME! +20 🪙', '#a78bfa');
+                    }
+                }
+                airTime = 0;
+                flipAngleAccum = 0;
+
+                // Exhaust puffs
+                if (effThrottle > 0 && Math.random() < 0.45) {
+                    const exX = bike.x - cosA * 48 - sinA * 4;
+                    const exY = bike.y - sinA * 48 + cosA * 4;
+                    spawnParticle(exX, exY, -bike.vx * 0.25 - 25, -20 - Math.random() * 25, 5 + Math.random() * 4, 'rgba(241,245,249,0.7)', 0.45);
+                }
+            } else {
+                airTime += dt;
+                bike.suspCompression *= 0.84;
+                bike.angVel -= effThrottle * (cfg.wheelieTorque + 1.8) * dt;
+                bike.angVel *= Math.pow(0.42, dt);
+                flipAngleAccum += bike.angVel * dt;
+            }
+
+            wasGrounded = bike.grounded;
+
+            bike.x += bike.vx * dt;
+            bike.y += bike.vy * dt;
+            bike.angle += bike.angVel * dt;
+            bike.wheelRot += bike.vx * 0.055 * dt;
+
+            if (bike.x < 60) {
+                bike.x = 60;
+                bike.vx = Math.max(0, bike.vx);
+            }
+
+            const currDist = Math.max(0, Math.floor((bike.x - startX) / 16));
+            if (currDist > distance) distance = currDist;
+
+            // Head Collision -> Neck Snap ("KREK!")
+            const headDriverX = bike.x + cosA * 14 + sinA * 56;
+            const headDriverY = bike.y + sinA * 14 - cosA * 56;
+            const headPassX = bike.x - cosA * 18 + sinA * 52;
+            const headPassY = bike.y - sinA * 18 - cosA * 52;
+
+            if (headDriverY > getTerrainHeight(headDriverX) - 12 || headPassY > getTerrainHeight(headPassX) - 12) {
+                triggerGameOver('KREK! Kepala Patah!', 'Waduh, terjengkang ke belakang! Pelan-pelan bang!', '🦴', true);
+                return;
+            }
+
+            // Collectibles
+            for (const c of collectibles) {
+                if (c.collected) continue;
+                const dx = c.x - bike.x;
+                const dy = c.y - bike.y;
+                if (dx * dx + dy * dy < 54 * 54) {
+                    c.collected = true;
+                    if (c.type === 'fuel') {
+                        fuel = 100;
+                        sound.playFuel();
+                        showFloatingText('BENSIN PENUH! ⛽', '#4ade80');
+                    } else if (c.type === 'boba') {
+                        runCoins += 20;
+                        sound.playCoin();
+                        showFloatingText('+20 BOBA! 🧋', '#f472b6');
+                    } else if (c.type === 'heart') {
+                        runCoins += 25;
+                        sound.playCoin();
+                        showFloatingText('+25 CINTA! ❤️', '#fb7185');
+                    } else {
+                        runCoins += 5;
+                        sound.playCoin();
+                    }
+                    for (let i = 0; i < 6; i++) {
+                        spawnParticle(c.x, c.y, (Math.random() - 0.5) * 140, -60 - Math.random() * 80, 4, c.type === 'fuel' ? '#4ade80' : '#facc15', 0.42);
+                    }
+                }
+            }
+
+            generateAhead(bike.x + width + 800);
+
+            const targetCamX = bike.x + Math.min(width * 0.2, 180) + bike.vx * 0.12;
+            const targetCamY = bike.y - 26;
+            camX += (targetCamX - camX) * Math.min(1, dt * 7);
+            camY += (targetCamY - camY) * Math.min(1, dt * 5);
+
+            sound.updateEngine(effThrottle, Math.abs(bike.vx), true);
+
+            for (const p of particles) {
+                p.x += p.vx * dt;
+                p.y += p.vy * dt;
+                p.vy += 180 * dt;
+                p.life -= dt;
+            }
+            particles = particles.filter(p => p.life > 0);
+
+            // Weather update
+            for (const w of weatherDrops) {
+                w.y += w.speed * (map.weather === 'snow' ? 0.35 : 1.0) * dt;
+                w.x += (map.weather === 'snow' ? Math.sin(w.y * 0.02) * 35 : -120) * dt;
+                if (w.y > height) { w.y = -10; w.x = Math.random() * width; }
+                if (w.x < -10) w.x = width + 10;
+            }
+
+            updateHUD();
+        }
+
+        // ==========================================
+        // 8. RENDERING
+        // ==========================================
+        function drawBackground(map) {
+            const grad = ctx.createLinearGradient(0, 0, 0, height);
+            grad.addColorStop(0, map.skyTop);
+            grad.addColorStop(0.55, map.skyMid);
+            grad.addColorStop(1, map.skyBot);
+            ctx.fillStyle = grad;
+            ctx.fillRect(0, 0, width, height);
+
+            // Sun / Moon
+            ctx.save();
+            if (map.id === 'horror') {
+                ctx.fillStyle = '#e2e8f0';
+                ctx.shadowColor = '#94a3b8';
+                ctx.shadowBlur = 40;
+                ctx.beginPath();
+                ctx.arc(width * 0.8, height * 0.18, 36, 0, Math.PI * 2);
+                ctx.fill();
+            } else if (map.id === 'spring' || map.id === 'summer' || map.id === 'snow') {
+                ctx.fillStyle = map.id === 'summer' ? '#fef08a' : '#fde047';
+                ctx.shadowColor = '#facc15';
+                ctx.shadowBlur = map.id === 'summer' ? 55 : 30;
+                ctx.beginPath();
+                ctx.arc(width * 0.82, height * 0.17, map.id === 'summer' ? 50 : 38, 0, Math.PI * 2);
+                ctx.fill();
+            }
+            ctx.restore();
+
+            // Clouds
+            if (map.id !== 'horror') {
+                ctx.fillStyle = map.id === 'rain' ? 'rgba(71,85,105,0.75)' : 'rgba(255,255,255,0.85)';
+                for (const c of clouds) {
+                    const cx = ((c.x - camX * 0.08) % (width + 400) + (width + 400)) % (width + 400) - 200;
+                    const cy = c.y;
+                    const s = c.scale;
+                    ctx.beginPath();
+                    ctx.arc(cx, cy, 24 * s, 0, Math.PI * 2);
+                    ctx.arc(cx + 22 * s, cy - 10 * s, 28 * s, 0, Math.PI * 2);
+                    ctx.arc(cx + 48 * s, cy, 22 * s, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+            }
+
+            // Parallax hills
+            ctx.fillStyle = map.hill1;
+            ctx.beginPath();
+            ctx.moveTo(0, height);
+            for (let x = 0; x <= width + 40; x += 40) {
+                const wx = x + camX * 0.14;
+                ctx.lineTo(x, height * 0.62 - Math.sin(wx * 0.0025) * 62 - Math.cos(wx * 0.006) * 26);
+            }
+            ctx.lineTo(width, height);
+            ctx.closePath();
+            ctx.fill();
+
+            ctx.fillStyle = map.hill2;
+            ctx.beginPath();
+            ctx.moveTo(0, height);
+            for (let x = 0; x <= width + 30; x += 30) {
+                const wx = x + camX * 0.32;
+                ctx.lineTo(x, height * 0.72 - Math.sin(wx * 0.004 + 1.5) * 46 - Math.cos(wx * 0.009) * 18);
+            }
+            ctx.lineTo(width, height);
+            ctx.closePath();
+            ctx.fill();
+        }
+
+        function drawTerrain(map) {
+            const startDraw = Math.floor((camX - width * 0.6) / 14) * 14;
+            const endDraw = camX + width * 0.8 + 40;
+
+            ctx.fillStyle = map.dirt;
+            ctx.beginPath();
+            ctx.moveTo(startDraw, camY + height);
+            for (let x = startDraw; x <= endDraw; x += 14) {
+                ctx.lineTo(x, getTerrainHeight(x));
+            }
+            ctx.lineTo(endDraw, camY + height);
+            ctx.closePath();
+            ctx.fill();
+
+            ctx.strokeStyle = map.dirtTop;
+            ctx.lineWidth = 22;
+            ctx.lineJoin = 'round';
+            ctx.beginPath();
+            for (let x = startDraw; x <= endDraw; x += 14) {
+                const y = getTerrainHeight(x) + 12;
+                if (x === startDraw) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+            }
+            ctx.stroke();
+
+            ctx.strokeStyle = map.grass;
+            ctx.lineWidth = 14;
+            ctx.beginPath();
+            for (let x = startDraw; x <= endDraw; x += 14) {
+                const y = getTerrainHeight(x);
+                if (x === startDraw) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+            }
+            ctx.stroke();
+
+            ctx.strokeStyle = map.grassHi;
+            ctx.lineWidth = 4;
+            ctx.beginPath();
+            for (let x = startDraw; x <= endDraw; x += 14) {
+                const y = getTerrainHeight(x) - 4;
+                if (x === startDraw) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+            }
+            ctx.stroke();
+
+            // Spring flowers decoration
+            if (map.id === 'spring') {
+                ctx.font = '14px sans-serif';
+                for (let x = Math.floor(startDraw / 120) * 120; x <= endDraw; x += 120) {
+                    if (Math.abs(Math.sin(x)) > 0.3) {
+                        ctx.fillText(Math.sin(x * 2) > 0 ? '🌸' : '🌼', x, getTerrainHeight(x) - 6);
+                    }
+                }
+            }
+        }
+
+        function drawCollectibles(time) {
+            for (const c of collectibles) {
+                if (c.collected) continue;
+                const bobY = Math.sin(time * 0.005 + c.bob) * 5;
+                ctx.save();
+                ctx.translate(c.x, c.y + bobY);
+
+                if (c.type === 'fuel') {
+                    ctx.fillStyle = '#ef4444';
+                    ctx.strokeStyle = '#ffffff';
+                    ctx.lineWidth = 2.5;
+                    roundRect(-14, -18, 28, 34, 6);
+                    ctx.fill();
+                    ctx.stroke();
+                    ctx.fillStyle = '#b91c1c';
+                    ctx.fillRect(-7, -23, 14, 6);
+                    ctx.font = 'bold 16px sans-serif';
+                    ctx.textAlign = 'center';
+                    ctx.textBaseline = 'middle';
+                    ctx.fillText('⛽', 0, 1);
+                } else if (c.type === 'boba') {
+                    ctx.font = '26px sans-serif';
+                    ctx.textAlign = 'center';
+                    ctx.textBaseline = 'middle';
+                    ctx.fillText('🧋', 0, 0);
+                } else if (c.type === 'heart') {
+                    ctx.font = '24px sans-serif';
+                    ctx.textAlign = 'center';
+                    ctx.textBaseline = 'middle';
+                    ctx.fillText('❤️', 0, 0);
+                } else {
+                    ctx.fillStyle = '#facc15';
+                    ctx.strokeStyle = '#a16207';
+                    ctx.lineWidth = 2.5;
+                    ctx.beginPath();
+                    ctx.arc(0, 0, 13, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.stroke();
+                    ctx.fillStyle = '#b45309';
+                    ctx.font = 'bold 11px Fredoka';
+                    ctx.textAlign = 'center';
+                    ctx.textBaseline = 'middle';
+                    ctx.fillText('Rp', 0, 1);
+                }
+                ctx.restore();
+            }
+        }
+
+        function drawWheel(x, y, radius, rot) {
+            ctx.save();
+            ctx.translate(x, y);
+            ctx.rotate(rot);
+            ctx.fillStyle = '#1e293b';
+            ctx.beginPath();
+            ctx.arc(0, 0, radius, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = '#cbd5e1';
+            ctx.beginPath();
+            ctx.arc(0, 0, radius * 0.56, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.strokeStyle = '#334155';
+            ctx.lineWidth = 3;
+            for (let i = 0; i < 4; i++) {
+                ctx.rotate(Math.PI / 2);
+                ctx.beginPath();
+                ctx.moveTo(0, 0);
+                ctx.lineTo(0, radius * 0.55);
+                ctx.stroke();
+            }
+            ctx.fillStyle = '#0f172a';
+            ctx.beginPath();
+            ctx.arc(0, 0, 4, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.restore();
+        }
+
+        function drawAccessory(targetCtx, radius, acc) {
+            if (acc === 'helm') {
+                // Retro Helm Bogo dome
+                targetCtx.fillStyle = '#334155';
+                targetCtx.beginPath();
+                targetCtx.arc(0, -3, radius + 3, Math.PI * 0.92, Math.PI * 2.08);
+                targetCtx.closePath();
+                targetCtx.fill();
+                targetCtx.strokeStyle = '#facc15';
+                targetCtx.lineWidth = 3;
+                targetCtx.beginPath();
+                targetCtx.arc(0, -3, radius + 1, Math.PI * 1.1, Math.PI * 1.9);
+                targetCtx.stroke();
+            } else if (acc === 'glasses') {
+                // Sunglasses
+                targetCtx.fillStyle = '#0f172a';
+                roundRectCustom(targetCtx, -radius * 0.72, -radius * 0.28, radius * 0.62, radius * 0.36, 4);
+                targetCtx.fill();
+                roundRectCustom(targetCtx, radius * 0.1, -radius * 0.28, radius * 0.62, radius * 0.36, 4);
+                targetCtx.fill();
+                targetCtx.strokeStyle = '#0f172a';
+                targetCtx.lineWidth = 3;
+                targetCtx.beginPath();
+                targetCtx.moveTo(-radius * 0.12, -radius * 0.12);
+                targetCtx.lineTo(radius * 0.12, -radius * 0.12);
+                targetCtx.stroke();
+            } else if (acc === 'hat') {
+                // Cute baseball cap
+                targetCtx.fillStyle = '#ef4444';
+                targetCtx.beginPath();
+                targetCtx.arc(0, -radius * 0.45, radius * 0.92, Math.PI, 0);
+                targetCtx.fill();
+                targetCtx.fillStyle = '#b91c1c';
+                targetCtx.fillRect(-radius * 0.2, -radius * 0.52, radius * 1.25, 7);
+            }
+        }
+
+        function drawBigHeadToCtx(targetCtx, x, y, radius, img, defaultEmoji, bgColor, cropCfg) {
+            targetCtx.save();
+            targetCtx.translate(x, y);
+
+            // Sticker border
+            targetCtx.fillStyle = '#ffffff';
+            targetCtx.beginPath();
+            targetCtx.arc(0, 0, radius + 3.5, 0, Math.PI * 2);
+            targetCtx.fill();
+
+            targetCtx.save();
+            targetCtx.beginPath();
+            targetCtx.arc(0, 0, radius, 0, Math.PI * 2);
+            targetCtx.clip();
+
+            if (img) {
+                const iw = img.width;
+                const ih = img.height;
+                const baseScale = Math.max((radius * 2) / iw, (radius * 2) / ih);
+                const dw = iw * baseScale * cropCfg.scale;
+                const dh = ih * baseScale * cropCfg.scale;
+                targetCtx.drawImage(img, -dw / 2 + cropCfg.offX * 0.45, -dh / 2 + cropCfg.offY * 0.45, dw, dh);
+            } else {
+                targetCtx.fillStyle = bgColor;
+                targetCtx.fillRect(-radius, -radius, radius * 2, radius * 2);
+                targetCtx.font = `${Math.round(radius * 1.4)}px sans-serif`;
+                targetCtx.textAlign = 'center';
+                targetCtx.textBaseline = 'middle';
+                targetCtx.fillText(defaultEmoji, 0, 3);
+            }
+            targetCtx.restore();
+
+            drawAccessory(targetCtx, radius, cropCfg.acc);
+            targetCtx.restore();
+        }
+
+        function drawBikeAndCouple(map) {
+            const cfg = getCurrentBike();
+            const color = getCurrentColor();
+            const halfWB = cfg.wheelBase * 0.5;
+
+            ctx.save();
+            ctx.translate(bike.x, bike.y);
+            ctx.rotate(bike.angle);
+
+            // Wheels
+            drawWheel(-halfWB, 22, cfg.wheelRadius, bike.wheelRot);
+            drawWheel(halfWB, 22, cfg.wheelRadius, bike.wheelRot);
+
+            ctx.translate(0, bike.suspCompression * 0.45);
+
+            // Horror Headlight cone
+            if (map.dark) {
+                ctx.save();
+                const beam = ctx.createLinearGradient(40, -10, 320, -10);
+                beam.addColorStop(0, 'rgba(254, 240, 138, 0.58)');
+                beam.addColorStop(1, 'rgba(254, 240, 138, 0)');
+                ctx.fillStyle = beam;
+                ctx.beginPath();
+                ctx.moveTo(40, -14);
+                ctx.lineTo(340, -95);
+                ctx.lineTo(340, 65);
+                ctx.lineTo(40, -4);
+                ctx.closePath();
+                ctx.fill();
+                ctx.restore();
+            }
+
+            // Exhaust pipe
+            ctx.fillStyle = '#475569';
+            ctx.strokeStyle = '#1e293b';
+            ctx.lineWidth = 2;
+            roundRect(-halfWB - 14, 6, 30, 9, 4);
+            ctx.fill();
+            ctx.stroke();
+
+            // Rear shock
+            ctx.strokeStyle = '#ef4444';
+            ctx.lineWidth = 4;
+            ctx.beginPath();
+            ctx.moveTo(-26, -2);
+            ctx.lineTo(-32, 18);
+            ctx.stroke();
+
+            // Passenger small body
+            ctx.save();
+            ctx.translate(-18, -22);
+            ctx.fillStyle = '#ec4899';
+            ctx.strokeStyle = '#9d174d';
+            ctx.lineWidth = 2;
+            roundRect(-10, -4, 20, 22, 8);
+            ctx.fill();
+            ctx.stroke();
+            ctx.strokeStyle = '#f472b6';
+            ctx.lineWidth = 6;
+            ctx.lineCap = 'round';
+            ctx.beginPath();
+            ctx.moveTo(4, 2);
+            ctx.lineTo(20, 4);
+            ctx.stroke();
+            ctx.restore();
+
+            // Driver small body
+            ctx.save();
+            ctx.translate(12, -24);
+            ctx.fillStyle = '#0ea5e9';
+            ctx.strokeStyle = '#0369a1';
+            ctx.lineWidth = 2;
+            roundRect(-10, -4, 20, 24, 8);
+            ctx.fill();
+            ctx.stroke();
+            ctx.strokeStyle = '#38bdf8';
+            ctx.lineWidth = 6;
+            ctx.lineCap = 'round';
+            ctx.beginPath();
+            ctx.moveTo(4, 2);
+            ctx.lineTo(22, -2);
+            ctx.stroke();
+            ctx.restore();
+
+            // Bike Frame (differs slightly by selected bike)
+            ctx.fillStyle = color.hex;
+            ctx.strokeStyle = color.dark;
+            ctx.lineWidth = 2.5;
+            ctx.beginPath();
+            if (cfg.bodyStyle === 'trail') {
+                ctx.moveTo(-44, 0);
+                ctx.lineTo(-26, -14);
+                ctx.lineTo(18, -14);
+                ctx.lineTo(44, -18);
+                ctx.lineTo(36, 4);
+                ctx.lineTo(-40, 8);
+            } else if (cfg.bodyStyle === 'moge') {
+                ctx.moveTo(-44, -2);
+                ctx.lineTo(-24, -16);
+                ctx.lineTo(10, -18);
+                ctx.lineTo(48, -10);
+                ctx.lineTo(40, 10);
+                ctx.lineTo(-40, 10);
+            } else {
+                ctx.moveTo(-40, 2);
+                ctx.lineTo(-34, -12);
+                ctx.lineTo(-4, -12);
+                ctx.lineTo(14, -4);
+                ctx.lineTo(26, -18);
+                ctx.lineTo(42, -16);
+                ctx.lineTo(38, 8);
+                ctx.lineTo(-38, 10);
+            }
+            ctx.closePath();
+            ctx.fill();
+            ctx.stroke();
+
+            // Stripe
+            ctx.fillStyle = cfg.bodyStyle === 'scooter_sport' ? '#facc15' : '#ffffff';
+            ctx.beginPath();
+            ctx.moveTo(-28, -4);
+            ctx.lineTo(-4, -4);
+            ctx.lineTo(10, 2);
+            ctx.lineTo(-24, 4);
+            ctx.closePath();
+            ctx.fill();
+
+            // Seat
+            ctx.fillStyle = '#1e293b';
+            roundRect(-34, -18, 40, 9, 5);
+            ctx.fill();
+
+            // Handlebar
+            ctx.strokeStyle = '#334155';
+            ctx.lineWidth = 5;
+            ctx.beginPath();
+            ctx.moveTo(32, -16);
+            ctx.lineTo(28, -32);
+            ctx.stroke();
+            ctx.fillStyle = '#0f172a';
+            roundRect(22, -35, 14, 6, 3);
+            ctx.fill();
+
+            // Headlight bulb
+            ctx.fillStyle = '#fef08a';
+            ctx.beginPath();
+            ctx.arc(41, -11, 5, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Oversized Chibi Heads
+            drawBigHeadToCtx(ctx, -18, -48, 22, passengerHeadImg, '🥰', '#fbcfe8', saveData.passenger);
+            drawBigHeadToCtx(ctx, 14, -52, 23, driverHeadImg, '😎', '#fde68a', saveData.driver);
+
+            ctx.restore();
+        }
+
+        function drawWeatherOverlay(map) {
+            if (map.weather === 'rain') {
+                ctx.strokeStyle = 'rgba(186,230,253,0.55)';
+                ctx.lineWidth = 2;
+                ctx.beginPath();
+                for (const w of weatherDrops) {
+                    ctx.moveTo(w.x, w.y);
+                    ctx.lineTo(w.x - 5, w.y + 16);
+                }
+                ctx.stroke();
+            } else if (map.weather === 'snow') {
+                ctx.fillStyle = 'rgba(255,255,255,0.88)';
+                for (const w of weatherDrops) {
+                    ctx.beginPath();
+                    ctx.arc(w.x, w.y, w.size, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+            } else if (map.dark) {
+                ctx.fillStyle = 'rgba(2, 6, 23, 0.42)';
+                ctx.fillRect(0, 0, width, height);
+            }
+        }
+
+        function drawParticles() {
+            for (const p of particles) {
+                ctx.save();
+                ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
+                ctx.fillStyle = p.color;
+                ctx.beginPath();
+                ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.restore();
+            }
+        }
+
+        function roundRect(x, y, w, h, r) {
+            roundRectCustom(ctx, x, y, w, h, r);
+        }
+
+        function roundRectCustom(c, x, y, w, h, r) {
+            c.beginPath();
+            c.moveTo(x + r, y);
+            c.lineTo(x + w - r, y);
+            c.quadraticCurveTo(x + w, y, x + w, y + r);
+            c.lineTo(x + w, y + h - r);
+            c.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+            c.lineTo(x + r, y + h);
+            c.quadraticCurveTo(x, y + h, x, y + h - r);
+            c.lineTo(x, y + r);
+            c.quadraticCurveTo(x, y, x + r, y);
+            c.closePath();
+        }
+
+        function render(time) {
+            const map = getCurrentMap();
+            drawBackground(map);
+            ctx.save();
+            ctx.translate(width * 0.5 - camX, height * 0.55 - camY);
+            drawTerrain(map);
+            drawCollectibles(time);
+            drawParticles();
+            drawBikeAndCouple(map);
+            ctx.restore();
+            drawWeatherOverlay(map);
+        }
+
+        // ==========================================
+        // 9. MAIN LOOP
+        // ==========================================
+        let lastTime = 0;
+        function gameLoop(time) {
+            if (!lastTime) lastTime = time;
+            const dt = Math.min((time - lastTime) / 1000, 0.04);
+            lastTime = time;
+            updatePhysics(dt);
+            render(time);
+            requestAnimationFrame(gameLoop);
+        }
+
+        // ==========================================
+        // 10. UI BUILDERS (Garage, Maps, Photos)
+        // ==========================================
+        function refreshMenuUI() {
+            document.getElementById('menuTotalCoins').textContent = saveData.totalCoins;
+            document.getElementById('menuBestDist').textContent = saveData.bestDist;
+            document.getElementById('menuSelectedBike').textContent = getCurrentBike().name;
+            updateAvatarPreview(document.getElementById('previewDriver'), driverHeadImg, '😎');
+            updateAvatarPreview(document.getElementById('previewPassenger'), passengerHeadImg, '🥰');
+        }
+
+        function updateAvatarPreview(el, img, defaultEmoji) {
+            if (img) {
+                el.innerHTML = `<img src="${img.src}" class="w-full h-full object-cover" alt="Head">`;
+            } else {
+                el.textContent = defaultEmoji;
+            }
+        }
+
+        function renderGarage() {
+            document.getElementById('garageCoins').textContent = saveData.totalCoins;
+
+            // Bikes
+            const bikeList = document.getElementById('bikeList');
+            bikeList.innerHTML = '';
+            BIKES.forEach(b => {
+                const owned = saveData.unlockedBikes.includes(b.id);
+                const selected = saveData.selectedBike === b.id;
+                const card = document.createElement('div');
+                card.className = `p-3 rounded-2xl border-2 flex flex-col justify-between gap-2 ${selected ? 'border-emerald-500 bg-emerald-50' : 'border-slate-200 bg-slate-50'}`;
+                card.innerHTML = `
+                    <div>
+                        <div class="flex items-center justify-between">
+                            <span class="text-2xl">${b.emoji}</span>
+                            ${selected ? '<span class="text-[10px] font-bold bg-emerald-500 text-white px-2 py-0.5 rounded-full">DIPAKAI</span>' : ''}
+                        </div>
+                        <div class="font-bold text-slate-800 text-sm mt-1">${b.name}</div>
+                        <div class="text-[11px] text-slate-500 leading-snug">${b.desc}</div>
+                    </div>
+                    <button class="w-full py-1.5 rounded-xl font-bold text-xs cursor-pointer ${
+                        selected ? 'bg-emerald-200 text-emerald-800' :
+                        owned ? 'bg-sky-500 hover:bg-sky-600 text-white' :
+                        saveData.totalCoins >= b.price ? 'bg-amber-500 hover:bg-amber-600 text-white' : 'bg-slate-300 text-slate-500'
+                    }">${selected ? 'Sedang Dipakai' : owned ? 'Pakai Motor' : `Beli 🪙 ${b.price}`}</button>
+                `;
+                card.querySelector('button').addEventListener('click', () => {
+                    if (owned) {
+                        saveData.selectedBike = b.id;
+                        persistSave();
+                        renderGarage();
+                        refreshMenuUI();
+                    } else if (saveData.totalCoins >= b.price) {
+                        saveData.totalCoins -= b.price;
+                        saveData.unlockedBikes.push(b.id);
+                        saveData.selectedBike = b.id;
+                        sound.init();
+                        sound.playStunt();
+                        persistSave();
+                        renderGarage();
+                        refreshMenuUI();
+                    } else {
+                        showFloatingText('Koin kurang! Main dulu ya', '#f43f5e');
+                    }
+                });
+                bikeList.appendChild(card);
+            });
+
+            // Color Picker
+            const cp = document.getElementById('colorPicker');
+            cp.innerHTML = '';
+            BIKE_COLORS.forEach((c, idx) => {
+                const btn = document.createElement('button');
+                btn.title = c.name;
+                btn.className = `w-9 h-9 rounded-full border-4 cursor-pointer transition ${saveData.selectedColor === idx ? 'border-slate-800 scale-110 shadow-md' : 'border-white shadow'}`;
+                btn.style.backgroundColor = c.hex;
+                btn.addEventListener('click', () => {
+                    saveData.selectedColor = idx;
+                    persistSave();
+                    renderGarage();
+                });
+                cp.appendChild(btn);
+            });
+
+            // Upgrades
+            const ul = document.getElementById('upgradeList');
+            ul.innerHTML = '';
+            UPGRADE_META.forEach(u => {
+                const lvl = saveData.upgrades[u.key] || 1;
+                const maxed = lvl >= 5;
+                const cost = u.baseCost * lvl;
+                const card = document.createElement('div');
+                card.className = 'p-3 rounded-2xl border-2 border-slate-200 bg-slate-50 flex flex-col gap-1.5';
+                card.innerHTML = `
+                    <div class="flex items-center justify-between">
+                        <span class="font-bold text-slate-800 text-sm">${u.icon} ${u.name}</span>
+                        <span class="text-xs font-bold text-sky-600">Lv. ${lvl}/5</span>
+                    </div>
+                    <div class="text-[11px] text-slate-500">${u.desc}</div>
+                    <div class="flex gap-1 my-0.5">
+                        ${[1,2,3,4,5].map(i => `<div class="h-2 flex-1 rounded-full ${i <= lvl ? 'bg-amber-400' : 'bg-slate-200'}"></div>`).join('')}
+                    </div>
+                    <button class="w-full py-1.5 rounded-xl font-bold text-xs cursor-pointer ${
+                        maxed ? 'bg-emerald-100 text-emerald-700' :
+                        saveData.totalCoins >= cost ? 'bg-amber-500 hover:bg-amber-600 text-white' : 'bg-slate-300 text-slate-500'
+                    }">${maxed ? 'MAX LEVEL ✅' : `Upgrade 🪙 ${cost}`}</button>
+                `;
+                card.querySelector('button').addEventListener('click', () => {
+                    if (maxed) return;
+                    if (saveData.totalCoins >= cost) {
+                        saveData.totalCoins -= cost;
+                        saveData.upgrades[u.key] = lvl + 1;
+                        sound.init();
+                        sound.playCoin();
+                        persistSave();
+                        renderGarage();
+                        refreshMenuUI();
+                    } else {
+                        showFloatingText('Koin belum cukup!', '#f43f5e');
+                    }
+                });
+                ul.appendChild(card);
+            });
+        }
+
+        function renderMaps() {
+            const list = document.getElementById('mapList');
+            list.innerHTML = '';
+            MAPS.forEach(m => {
+                const selected = saveData.selectedMap === m.id;
+                const el = document.createElement('button');
+                el.className = `w-full p-3 rounded-2xl border-2 text-left flex items-center gap-3 cursor-pointer transition ${
+                    selected ? 'border-indigo-500 bg-indigo-50 shadow-sm' : 'border-slate-200 bg-slate-50 hover:bg-slate-100'
+                }`;
+                el.innerHTML = `
+                    <div class="w-12 h-12 rounded-2xl flex items-center justify-center text-2xl shrink-0" style="background:${m.skyMid}">${m.emoji}</div>
+                    <div class="flex-1 min-w-0">
+                        <div class="font-bold text-slate-800 text-sm flex items-center gap-2">
+                            ${m.name}
+                            ${selected ? '<span class="text-[10px] bg-indigo-500 text-white px-2 py-0.5 rounded-full">AKTIF</span>' : ''}
+                        </div>
+                        <div class="text-xs text-slate-500">${m.desc}</div>
+                    </div>
+                `;
+                el.addEventListener('click', () => {
+                    saveData.selectedMap = m.id;
+                    persistSave();
+                    renderMaps();
+                });
+                list.appendChild(el);
+            });
+        }
+
+        function renderHeadPreviews() {
+            const dCanvas = document.getElementById('canvasPreviewDriver');
+            const dCtx = dCanvas.getContext('2d');
+            dCtx.clearRect(0, 0, 110, 110);
+            drawBigHeadToCtx(dCtx, 55, 58, 38, driverHeadImg, '😎', '#fde68a', saveData.driver);
+
+            const pCanvas = document.getElementById('canvasPreviewPassenger');
+            const pCtx = pCanvas.getContext('2d');
+            pCtx.clearRect(0, 0, 110, 110);
+            drawBigHeadToCtx(pCtx, 55, 58, 38, passengerHeadImg, '🥰', '#fbcfe8', saveData.passenger);
+        }
+
+        // ==========================================
+        // 11. EVENT LISTENERS
+        // ==========================================
+        window.addEventListener('keydown', (e) => {
+            if (e.code === 'ArrowRight' || e.code === 'KeyD') {
+                keys.gas = true;
+                document.getElementById('pedalGas').classList.add('pressed');
+            }
+            if (e.code === 'ArrowLeft' || e.code === 'KeyA') {
+                keys.brake = true;
+                document.getElementById('pedalRem').classList.add('pressed');
+            }
+        });
+        window.addEventListener('keyup', (e) => {
+            if (e.code === 'ArrowRight' || e.code === 'KeyD') {
+                keys.gas = false;
+                document.getElementById('pedalGas').classList.remove('pressed');
+            }
+            if (e.code === 'ArrowLeft' || e.code === 'KeyA') {
+                keys.brake = false;
+                document.getElementById('pedalRem').classList.remove('pressed');
+            }
+        });
+
+        function bindPedal(el, keyName) {
+            el.addEventListener('pointerdown', (e) => {
+                e.preventDefault();
+                keys[keyName] = true;
+                el.classList.add('pressed');
+                sound.init();
+            });
+            ['pointerup', 'pointerleave', 'pointercancel'].forEach(ev => {
+                el.addEventListener(ev, (e) => {
+                    e.preventDefault();
+                    keys[keyName] = false;
+                    el.classList.remove('pressed');
+                });
+            });
+        }
+        bindPedal(document.getElementById('pedalGas'), 'gas');
+        bindPedal(document.getElementById('pedalRem'), 'brake');
+
+        document.getElementById('btnStart').addEventListener('click', startGame);
+        document.getElementById('btnRestart').addEventListener('click', startGame);
+        document.getElementById('btnPauseRestart').addEventListener('click', startGame);
+        document.getElementById('btnPauseMenu').addEventListener('click', goToMainMenu);
+        document.getElementById('btnGoMenu').addEventListener('click', goToMainMenu);
+        document.getElementById('btnGoGarage').addEventListener('click', () => {
+            goToMainMenu();
+            renderGarage();
+            document.getElementById('garageModal').classList.remove('hidden');
+        });
+
+        document.getElementById('btnPause').addEventListener('click', () => {
+            if (gameState !== 'PLAYING') return;
+            gameState = 'PAUSED';
+            sound.updateEngine(0, 0, false);
+            document.getElementById('pauseModal').classList.remove('hidden');
+        });
+        document.getElementById('btnResume').addEventListener('click', () => {
+            if (gameState !== 'PAUSED') return;
+            gameState = 'PLAYING';
+            document.getElementById('pauseModal').classList.add('hidden');
+        });
+
+        document.getElementById('btnMute').addEventListener('click', () => {
+            sound.init();
+            const next = !sound.muted;
+            sound.setMuted(next);
+            document.getElementById('btnMute').textContent = next ? '🔇' : '🔊';
+        });
+
+        // Custom MP3 upload
+        document.getElementById('inputBGM').addEventListener('change', (e) => {
+            const file = e.target.files[0];
+            if (!file) return;
+            sound.init();
+            sound.setCustomBGM(URL.createObjectURL(file));
+            document.getElementById('bgmLabel').textContent = 'Musik Aktif ♪';
+        });
+
+        // Modals
+        document.getElementById('btnOpenGarage').addEventListener('click', () => {
+            renderGarage();
+            document.getElementById('garageModal').classList.remove('hidden');
+        });
+        document.getElementById('btnCloseGarage').addEventListener('click', () => document.getElementById('garageModal').classList.add('hidden'));
+        document.getElementById('btnGarageDone').addEventListener('click', () => document.getElementById('garageModal').classList.add('hidden'));
+
+        document.getElementById('btnOpenMaps').addEventListener('click', () => {
+            renderMaps();
+            document.getElementById('mapModal').classList.remove('hidden');
+        });
+        document.getElementById('btnCloseMaps').addEventListener('click', () => document.getElementById('mapModal').classList.add('hidden'));
+        document.getElementById('btnMapDone').addEventListener('click', () => document.getElementById('mapModal').classList.add('hidden'));
+
+        document.getElementById('btnOpenPhotos').addEventListener('click', () => {
+            syncCropInputs();
+            renderHeadPreviews();
+            document.getElementById('photoModal').classList.remove('hidden');
+        });
+        document.getElementById('btnClosePhotos').addEventListener('click', () => {
+            persistSave();
+            refreshMenuUI();
+            document.getElementById('photoModal').classList.add('hidden');
+        });
+        document.getElementById('btnSavePhotos').addEventListener('click', () => {
+            persistSave();
+            refreshMenuUI();
+            document.getElementById('photoModal').classList.add('hidden');
+        });
+
+        function syncCropInputs() {
+            document.getElementById('dOffX').value = saveData.driver.offX;
+            document.getElementById('dOffY').value = saveData.driver.offY;
+            document.getElementById('dScale').value = saveData.driver.scale;
+            document.getElementById('dAccessory').value = saveData.driver.acc;
+            document.getElementById('dOffXVal').textContent = saveData.driver.offX;
+            document.getElementById('dOffYVal').textContent = saveData.driver.offY;
+            document.getElementById('dScaleVal').textContent = saveData.driver.scale + 'x';
+
+            document.getElementById('pOffX').value = saveData.passenger.offX;
+            document.getElementById('pOffY').value = saveData.passenger.offY;
+            document.getElementById('pScale').value = saveData.passenger.scale;
+            document.getElementById('pAccessory').value = saveData.passenger.acc;
+            document.getElementById('pOffXVal').textContent = saveData.passenger.offX;
+            document.getElementById('pOffYVal').textContent = saveData.passenger.offY;
+            document.getElementById('pScaleVal').textContent = saveData.passenger.scale + 'x';
+        }
+
+        function bindCropSlider(id, who, prop, valId, suffix = '') {
+            document.getElementById(id).addEventListener('input', (e) => {
+                const v = Number(e.target.value);
+                saveData[who][prop] = v;
+                document.getElementById(valId).textContent = v + suffix;
+                renderHeadPreviews();
+            });
+        }
+        bindCropSlider('dOffX', 'driver', 'offX', 'dOffXVal');
+        bindCropSlider('dOffY', 'driver', 'offY', 'dOffYVal');
+        bindCropSlider('dScale', 'driver', 'scale', 'dScaleVal', 'x');
+        bindCropSlider('pOffX', 'passenger', 'offX', 'pOffXVal');
+        bindCropSlider('pOffY', 'passenger', 'offY', 'pOffYVal');
+        bindCropSlider('pScale', 'passenger', 'scale', 'pScaleVal', 'x');
+
+        document.getElementById('dAccessory').addEventListener('change', (e) => {
+            saveData.driver.acc = e.target.value;
+            renderHeadPreviews();
+        });
+        document.getElementById('pAccessory').addEventListener('change', (e) => {
+            saveData.passenger.acc = e.target.value;
+            renderHeadPreviews();
+        });
+
+        function handlePhotoUpload(inputId, isDriver) {
+            document.getElementById(inputId).addEventListener('change', (e) => {
+                const file = e.target.files[0];
+                if (!file) return;
+                const reader = new FileReader();
+                reader.onload = (ev) => {
+                    const img = new Image();
+                    img.onload = () => {
+                        if (isDriver) driverHeadImg = img;
+                        else passengerHeadImg = img;
+                        renderHeadPreviews();
+                        refreshMenuUI();
+                    };
+                    img.src = ev.target.result;
+                };
+                reader.readAsDataURL(file);
+            });
+        }
+        handlePhotoUpload('inputDriverPhoto', true);
+        handlePhotoUpload('inputPassengerPhoto', false);
+
+        document.getElementById('btnResetDriver').addEventListener('click', () => {
+            driverHeadImg = null;
+            renderHeadPreviews();
+            refreshMenuUI();
+        });
+        document.getElementById('btnResetPassenger').addEventListener('click', () => {
+            passengerHeadImg = null;
+            renderHeadPreviews();
+            refreshMenuUI();
+        });
+
+        window.onload = () => {
+            refreshMenuUI();
+            resetGame();
+            requestAnimationFrame(gameLoop);
+        };
+    </script>
+</body>
+</html>
